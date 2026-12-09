@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block titre %}Accueil visiteurs{% endblock %}
+
+{% block contenu %}
+
+<!-- ============================================================
+     BADGE À IMPRIMER
+     Visible à l'écran ET seule partie imprimée (le reste porte la
+     classe "print:hidden"). Pour changer la mise en page du badge,
+     modifier uniquement ce bloc.
+     ============================================================ -->
+{% if badge %}
+<section class="mb-8">
+  <div class="mx-auto w-80 bg-white border-2 border-slate-900 rounded-lg p-5 text-center">
+    <p class="text-xl font-bold tracking-tight">VISITEUR</p>
+    <div class="my-3 flex justify-center">{{ qr_svg|safe }}</div>
+    <p class="text-2xl font-bold">{{ badge['id'] }}</p>
+    <p class="text-lg mt-1">{{ badge['prenom'] }} {{ badge['nom'] }}</p>
+    {% if badge['entreprise'] %}<p class="text-slate-600">{{ badge['entreprise'] }}</p>{% endif %}
+    <p class="text-sm text-slate-500 mt-2">Arrivée : {{ badge['arrivee'] or maintenant }}</p>
+    <p class="text-xs text-slate-500 mt-3 border-t pt-2">À rendre à l'accueil en quittant le site</p>
+  </div>
+  <div class="text-center mt-4 print:hidden">
+    <button onclick="window.print()"
+            class="rounded bg-slate-900 text-white px-5 py-2 font-medium hover:bg-slate-700">
+      Imprimer le badge
+    </button>
+  </div>
+</section>
+{% endif %}
+
+<div class="print:hidden">
+  <h1 class="text-2xl font-bold mb-6">Accueil des visiteurs</h1>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+
+    <!-- ÉTAPE 1 : FORMULAIRE D'INSCRIPTION -->
+    <section class="bg-white rounded-lg border border-slate-200 p-5">
+      <h2 class="font-semibold text-lg mb-4">Inscrire un visiteur</h2>
+      <form method="post" action="{{ url_for('accueil_inscrire') }}" class="space-y-4">
+        <div>
+          <label for="nom" class="block text-sm font-medium mb-1">Nom</label>
+          <input id="nom" name="nom" required maxlength="60"
+                 class="w-full rounded border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+        </div>
+        <div>
+          <label for="prenom" class="block text-sm font-medium mb-1">Prénom</label>
+          <input id="prenom" name="prenom" required maxlength="60"
+                 class="w-full rounded border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+        </div>
+        <div>
+          <label for="entreprise" class="block text-sm font-medium mb-1">Entreprise</label>
+          <input id="entreprise" name="entreprise" maxlength="80"
+                 class="w-full rounded border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+        </div>
+        <div>
+          <label for="hote" class="block text-sm font-medium mb-1">Personne visitée</label>
+          <input id="hote" name="hote" maxlength="120"
+                 class="w-full rounded border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+        </div>
+        <button type="submit"
+                class="rounded bg-slate-900 text-white px-5 py-2 font-medium hover:bg-slate-700">
+          Enregistrer le visiteur
+        </button>
+      </form>
+
+      <!-- ÉTAPE 2 : ACTIVATION (affichée juste après l'inscription) -->
+      {% if pret %}
+      <div class="mt-6 rounded border-2 border-yellow-400 bg-yellow-50 p-4">
+        <p class="font-semibold">{{ pret['prenom'] }} {{ pret['nom'] }}
+          {% if pret['entreprise'] %}<span class="font-normal text-slate-600">· {{ pret['entreprise'] }}</span>{% endif %}
+        </p>
+        <p class="text-sm text-slate-600 mb-3">Identifiant : {{ pret['id'] }}. Activer l'ajoute aux présents et imprime son badge.</p>
+        <form method="post" action="{{ url_for('accueil_activer', id_visiteur=pret['id']) }}">
+          <button type="submit"
+                  class="rounded bg-green-600 text-white px-6 py-3 text-lg font-semibold hover:bg-green-700">
+            Activer et imprimer le badge
+          </button>
+        </form>
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- VISITEURS ACTUELLEMENT SUR SITE -->
+    <section class="bg-white rounded-lg border border-slate-200 p-5">
+      <h2 class="font-semibold text-lg mb-4">Visiteurs sur le site ({{ presents|length }})</h2>
+      {% if presents %}
+      <ul class="divide-y divide-slate-200">
+        {% for v in presents %}
+        <li class="py-3 flex items-center gap-3">
+          <div class="flex-1 min-w-0">
+            <p class="font-medium truncate">{{ v['prenom'] }} {{ v['nom'] }}</p>
+            <p class="text-sm text-slate-500 truncate">
+              {{ v['id'] }}{% if v['entreprise'] %} · {{ v['entreprise'] }}{% endif %}
+              {% if v['hote'] %} · Personne visitée : {{ v['hote'] }}{% endif %}
+              {% if v['arrivee'] %} · {{ v['arrivee'][11:16] }}{% endif %}
+            </p>
+          </div>
+          <a href="{{ url_for('accueil', badge=v['id']) }}"
+             class="text-sm text-slate-700 underline">Badge</a>
+          <form method="post" action="{{ url_for('accueil_sortie', id_visiteur=v['id']) }}">
+            <button type="submit"
+                    class="rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100">
+              Enregistrer la sortie
+            </button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-slate-500">Aucun visiteur sur le site. Inscrivez-en un avec le formulaire.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- Administration : import du personnel depuis un CSV protégé par mot de passe. -->
+  <section class="mt-8 bg-white rounded-lg border border-slate-200 p-5">
+    <h2 class="font-semibold text-lg mb-2">Administration · Importer le personnel</h2>
+    <p class="text-sm text-slate-500 mb-4">CSV avec les colonnes matricule, nom et prenom (séparateur ; ou ,).</p>
+    <form method="post" action="{{ url_for('admin_import_csv') }}" enctype="multipart/form-data"
+          class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="mot_de_passe" class="block text-sm font-medium mb-1">Mot de passe administrateur</label>
+        <input id="mot_de_passe" name="mot_de_passe" type="password" required autocomplete="current-password"
+               class="w-full rounded border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+      </div>
+      <div>
+        <label for="fichier_csv" class="block text-sm font-medium mb-1">Fichier CSV</label>
+        <input id="fichier_csv" name="fichier_csv" type="file" accept=".csv,text/csv" required
+               class="w-full rounded border border-slate-300 px-3 py-2">
+      </div>
+      <button type="submit"
+              class="sm:col-span-2 justify-self-start rounded bg-slate-900 text-white px-5 py-2 font-medium hover:bg-slate-700">
+        Importer les employés
+      </button>
+    </form>
+    {% if import_result %}
+    <div class="mt-5 rounded border border-slate-200 bg-slate-50 p-4" role="status">
+      <p class="font-medium">Import terminé : {{ import_result['ajoutes'] }} ajouté(s),
+        {{ import_result['mis_a_jour'] }} mis à jour, {{ import_result['erreurs']|length }} ligne(s) en erreur.</p>
+      {% if import_result['erreurs'] %}
+      <ul class="mt-2 list-inside list-disc text-sm text-red-700">
+        {% for erreur in import_result['erreurs'] %}<li>{{ erreur }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if imprimer %}
+<script>
+  // Ouvre la fenêtre d'impression juste après l'activation.
+  // Le petit délai laisse le temps à Tailwind d'appliquer le style d'impression.
+  window.addEventListener("load", () => setTimeout(() => window.print(), 600));
+</script>
+{% endif %}
+{% endblock %}

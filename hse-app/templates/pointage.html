@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titre %}Test pointage{% endblock %}
+
+{% block contenu %}
+<h1 class="text-2xl font-bold mb-2">Simulateur de pointeuse</h1>
+<p class="text-slate-600 mb-6">
+  Page de test : elle envoie les mêmes requêtes que la vraie pointeuse
+  (<code>POST /api/pointage</code>).
+</p>
+
+<section class="max-w-lg bg-white rounded-lg border border-slate-200 p-5 space-y-4">
+  <div>
+    <label for="id" class="block text-sm font-medium mb-1">Matricule employé</label>
+    <input id="id" placeholder="EMP-001"
+           class="w-full rounded border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+  </div>
+  <div>
+    <label for="evenement" class="block text-sm font-medium mb-1">Événement</label>
+    <select id="evenement" class="w-full rounded border border-slate-300 px-3 py-2">
+      <option value="arrivee">Arrivée du matin (badge + empreinte)</option>
+      <option value="pause">Pause (empreinte seule)</option>
+      <option value="fin_poste">Fin de poste (badge + empreinte)</option>
+    </select>
+  </div>
+  <div class="flex gap-6 text-sm">
+    <label class="flex items-center gap-2"><input id="badge" type="checkbox" checked> Badge validé</label>
+    <label class="flex items-center gap-2"><input id="empreinte" type="checkbox" checked> Empreinte validée</label>
+  </div>
+  <button id="envoyer" class="rounded bg-slate-900 text-white px-5 py-2 font-medium hover:bg-slate-700">
+    Envoyer le pointage
+  </button>
+  <p id="resultat" class="text-sm"></p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById("envoyer").addEventListener("click", async () => {
+    const sortie = document.getElementById("resultat");
+    const reponse = await fetch("/api/pointage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: document.getElementById("id").value,
+        evenement: document.getElementById("evenement").value,
+        badge: document.getElementById("badge").checked,
+        empreinte: document.getElementById("empreinte").checked,
+      }),
+    });
+    const d = await reponse.json();
+    sortie.textContent = d.message;
+    sortie.className = "text-sm " + (reponse.ok ? "text-green-700" : "text-red-700");
+  });
+</script>
+{% endblock %}

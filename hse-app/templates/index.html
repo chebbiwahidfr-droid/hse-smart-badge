@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block titre %}Poste de garde{% endblock %}
+
+{% block contenu %}
+<!-- COMPTEURS -->
+<section class="grid gap-4 sm:grid-cols-4 mb-6">
+  <div class="sm:col-span-2 bg-slate-900 text-white rounded-lg p-5">
+    <p class="text-sm text-slate-300">Personnes présentes sur le site</p>
+    <p id="cpt-total" class="text-6xl font-bold mt-1">–</p>
+  </div>
+  <div class="bg-white rounded-lg p-5 border border-slate-200">
+    <p class="text-sm text-slate-500">Employés</p>
+    <p id="cpt-employes" class="text-4xl font-bold mt-1">–</p>
+  </div>
+  <div class="bg-white rounded-lg p-5 border border-slate-200">
+    <p class="text-sm text-slate-500">Visiteurs</p>
+    <p id="cpt-visiteurs" class="text-4xl font-bold mt-1">–</p>
+  </div>
+</section>
+
+<!-- RECHERCHE + FILTRE -->
+<section class="flex flex-wrap items-center gap-4 mb-4">
+  <input id="recherche" type="search" autocomplete="off"
+         placeholder="Rechercher un nom, un prénom, un matricule, une entreprise…"
+         class="flex-1 min-w-[16rem] rounded-lg border border-slate-300 px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-yellow-400">
+  <label class="flex items-center gap-2 text-sm">
+    <input id="filtre-presents" type="checkbox" class="h-4 w-4">
+    Afficher seulement les personnes sur site
+  </label>
+</section>
+
+<!-- LÉGENDE -->
+<p class="text-sm text-slate-500 mb-3 flex flex-wrap gap-x-5 gap-y-1">
+  <span><span class="inline-block w-3 h-3 rounded-full bg-green-500 align-middle"></span> Présent</span>
+  <span><span class="inline-block w-3 h-3 rounded-full bg-blue-500 align-middle"></span> Mis en sécurité</span>
+  <span><span class="inline-block w-3 h-3 rounded-full bg-slate-400 align-middle"></span> Absent / sorti</span>
+  <span id="maj" class="ml-auto"></span>
+</p>
+
+<!-- LISTE (remplie par le JavaScript plus bas) -->
+<ul id="liste" class="space-y-2"></ul>
+<p id="vide" class="hidden text-center text-slate-500 py-10">Aucun résultat.</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Données reçues du serveur (mises à jour toutes les 3 secondes).
+  let personnes = [];
+
+  const liste = document.getElementById("liste");
+  const vide = document.getElementById("vide");
+  const champRecherche = document.getElementById("recherche");
+  const caseFiltre = document.getElementById("filtre-presents");
+
+  // Met en minuscules et retire les accents : "Hélène" == "helene".
+  function normaliser(texte) {
+    return texte.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  // Couleurs selon le statut. Pour changer un code couleur, c'est ici.
+  function styleStatut(statut) {
+    if (statut === "Présent")
+      return { point: "bg-green-500", carte: "bg-white border-green-300", texte: "text-green-700" };
+    if (statut === "Mis en Sécurité")
+      return { point: "bg-blue-500", carte: "bg-blue-50 border-blue-300", texte: "text-blue-700" };
+    return { point: "bg-slate-400", carte: "bg-slate-50 border-slate-200 text-slate-500", texte: "text-slate-500" };
+  }
+
+  // Crée un élément HTML avec du texte sûr (textContent évite toute injection).
+  function creer(balise, classes, texte) {
+    const el = document.createElement(balise);
+    el.className = classes;
+    if (texte !== undefined) el.textContent = texte;
+    return el;
+  }
+
+  // Redessine la liste en tenant compte de la recherche et du filtre.
+  function afficherListe() {
+    const terme = normaliser(champRecherche.value.trim());
+    liste.replaceChildren();
+    let nombre = 0;
+
+    for (const p of personnes) {
+      const surSite = p.statut === "Présent" || p.statut === "Mis en Sécurité";
+      if (caseFiltre.checked && !surSite) continue;
+
+      const texteRecherche = normaliser(`${p.prenom} ${p.nom} ${p.id} ${p.detail} ${p.type}`);
+      if (terme && !texteRecherche.includes(terme)) continue;
+
+      const s = styleStatut(p.statut);
+      const ligne = creer("li", `flex items-center gap-4 rounded-lg border px-4 py-3 ${s.carte}`);
+      ligne.appendChild(creer("span", `w-3 h-3 rounded-full shrink-0 ${s.point}`));
+
+      const bloc = creer("div", "flex-1 min-w-0");
+      bloc.appendChild(creer("p", "font-semibold truncate", `${p.prenom} ${p.nom}`));
+      const sousTitre = [p.id, p.type, p.detail].filter(Boolean).join(" · ");
+      bloc.appendChild(creer("p", "text-sm text-slate-500 truncate", sousTitre));
+      ligne.appendChild(bloc);
+
+      ligne.appendChild(creer("span", `text-sm font-medium ${s.texte}`, p.statut === "Sorti" ? "Sorti" : p.statut));
+      liste.appendChild(ligne);
+      nombre++;
+    }
+    vide.classList.toggle("hidden", nombre > 0);
+  }
+
+  // Interroge le serveur et met à jour compteurs + liste.
+  async function actualiser() {
+    try {
+      const reponse = await fetch("/api/presence");
+      const d = await reponse.json();
+      document.getElementById("cpt-total").textContent = d.total;
+      document.getElementById("cpt-employes").textContent = d.employes;
+      document.getElementById("cpt-visiteurs").textContent = d.visiteurs;
+      personnes = d.personnes;
+      afficherListe();
+      document.getElementById("maj").textContent =
+        "Mis à jour à " + new Date().toLocaleTimeString("fr-FR");
+    } catch (e) {
+      document.getElementById("maj").textContent = "Connexion au serveur perdue…";
+    }
+  }
+
+  champRecherche.addEventListener("input", afficherListe);
+  caseFiltre.addEventListener("change", afficherListe);
+
+  actualiser();
+  setInterval(actualiser, 3000);   // 3000 ms = toutes les 3 secondes
+</script>
+{% endblock %}

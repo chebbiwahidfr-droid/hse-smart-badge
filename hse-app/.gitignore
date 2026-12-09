@@ -1,0 +1,8 @@
+# Environnement virtuel Python
+venv/
+__pycache__/
+*.pyc
+# Base de données locale (contient des données personnelles : ne pas publier sur GitHub)
+hse.db
+hse.db-wal
+hse.db-shm

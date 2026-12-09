@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block titre %}Point de rassemblement{% endblock %}
+
+{% block contenu %}
+<!-- GRAND COMPTEUR : personnes restantes à évacuer -->
+<section id="panneau" class="rounded-xl bg-slate-900 text-white text-center py-10 px-4 transition-colors duration-150">
+  <p class="text-xl text-slate-300">Personnes restantes à évacuer</p>
+  <p id="restants" class="text-[9rem] leading-none font-extrabold my-2">{{ restants }}</p>
+  <p class="text-xl text-slate-300">
+    Mises en sécurité : <span id="securite" class="font-bold text-white">{{ en_securite }}</span>
+  </p>
+</section>
+
+<!-- DERNIER SCAN (retour visuel immédiat) -->
+<section id="retour" class="mt-4 rounded-lg border border-slate-200 bg-white px-6 py-5 text-center">
+  <p id="retour-titre" class="text-3xl font-bold">En attente d'un scan…</p>
+  <p id="retour-detail" class="text-slate-500 mt-1">Passez un badge ou un QR code visiteur devant la douchette.</p>
+</section>
+
+<!-- CHAMP DE SAISIE POUR LA DOUCHETTE
+     La douchette fonctionne comme un clavier : elle "tape" le code puis
+     appuie sur Entrée. Ce champ garde le focus en permanence. -->
+<div class="mt-4 flex items-center gap-3">
+  <label for="champ-scan" class="text-sm text-slate-500">Zone de saisie douchette :</label>
+  <input id="champ-scan" type="text" autocomplete="off" autofocus
+         class="flex-1 rounded border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+</div>
+
+<!-- HISTORIQUE DES 10 DERNIERS SCANS -->
+<ul id="historique" class="mt-4 space-y-1 text-sm"></ul>
+
+<!-- RÉINITIALISATION (fin d'exercice) -->
+<div class="mt-8 text-right">
+  <button id="btn-reset"
+          class="rounded border border-slate-300 px-4 py-2 text-sm text-slate-600 hover:bg-slate-200">
+    Réinitialiser (fin d'exercice)
+  </button>
+</div>
+
+<div id="reset-modal" class="hidden fixed inset-0 z-10 items-center justify-center bg-slate-900/50 px-4"
+     role="dialog" aria-modal="true" aria-labelledby="reset-title">
+  <form id="reset-form" class="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+    <h2 id="reset-title" class="text-lg font-bold">Confirmer la réinitialisation</h2>
+    <p class="mt-2 text-sm text-slate-600">Saisissez le mot de passe administrateur pour remettre les personnes en sécurité à « Présent ».</p>
+    <label for="reset-password" class="mt-4 block text-sm font-medium">Mot de passe administrateur</label>
+    <input id="reset-password" type="password" required autocomplete="current-password"
+           class="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+    <p id="reset-error" class="mt-2 text-sm text-red-700" role="alert"></p>
+    <div class="mt-5 flex justify-end gap-3">
+      <button id="reset-cancel" type="button" class="rounded border border-slate-300 px-4 py-2 text-sm hover:bg-slate-100">Annuler</button>
+      <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">Confirmer</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const champ = document.getElementById("champ-scan");
+  const panneau = document.getElementById("panneau");
+  const retour = document.getElementById("retour");
+  const historique = document.getElementById("historique");
+  const resetModal = document.getElementById("reset-modal");
+  const resetForm = document.getElementById("reset-form");
+  const resetPassword = document.getElementById("reset-password");
+  const resetError = document.getElementById("reset-error");
+
+  function focusScan() {
+    if (resetModal.classList.contains("hidden")) champ.focus();
+  }
+
+  // --- Garder le focus dans le champ pour que la douchette "tape" toujours dedans ---
+  champ.focus();
+  champ.addEventListener("blur", () => setTimeout(focusScan, 10));
+  document.addEventListener("click", focusScan);
+
+  // Couleurs du retour visuel selon le résultat. À modifier ici si besoin.
+  const RESULTATS = {
+    ok:         { fond: "bg-green-100 border-green-500",   titre: "text-green-800",  message: "MIS EN SÉCURITÉ" },
+    deja:       { fond: "bg-orange-100 border-orange-500", titre: "text-orange-800", message: "DÉJÀ SCANNÉ" },
+    hors_liste: { fond: "bg-yellow-100 border-yellow-500", titre: "text-yellow-800", message: "MIS EN SÉCURITÉ (n'était pas noté présent)" },
+    inconnu:    { fond: "bg-red-100 border-red-500",       titre: "text-red-800",    message: "CODE INCONNU" },
+  };
+
+  function majCompteurs(restants, securite) {
+    document.getElementById("restants").textContent = restants;
+    document.getElementById("securite").textContent = securite;
+  }
+
+  // Affiche le résultat du scan en grand + ajoute une ligne à l'historique.
+  function afficherResultat(resultat, nom, code, ms) {
+    const r = RESULTATS[resultat] || RESULTATS.inconnu;
+    retour.className = "mt-4 rounded-lg border-2 px-6 py-5 text-center " + r.fond;
+    const titre = document.getElementById("retour-titre");
+    titre.className = "text-3xl font-bold " + r.titre;
+    titre.textContent = r.message;
+    document.getElementById("retour-detail").textContent =
+      (nom ? nom + " · " : "") + code + " · " + ms + " ms";
+
+    const ligne = document.createElement("li");
+    ligne.className = "rounded px-3 py-1 border " + r.fond;
+    ligne.textContent = new Date().toLocaleTimeString("fr-FR") + " · " + code +
+                        (nom ? " · " + nom : "") + " · " + r.message;
+    historique.prepend(ligne);
+    while (historique.children.length > 10) historique.lastChild.remove();
+  }
+
+  // Envoie le code au serveur SANS recharger la page.
+  async function envoyerCode(code) {
+    const debut = performance.now();
+    try {
+      const reponse = await fetch("/api/securite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: code }),
+      });
+      const d = await reponse.json();
+      const ms = Math.round(performance.now() - debut);
+      if (d.restants !== undefined) majCompteurs(d.restants, d.en_securite);
+      afficherResultat(d.resultat, d.nom, d.code || code, ms);
+    } catch (e) {
+      afficherResultat("inconnu", "", code + " (serveur injoignable)", 0);
+    }
+  }
+
+  // La douchette envoie le code suivi de la touche Entrée.
+  champ.addEventListener("keydown", (evenement) => {
+    if (evenement.key !== "Enter") return;
+    evenement.preventDefault();
+    const code = champ.value.trim();
+    champ.value = "";               // on vide tout de suite pour le scan suivant
+    if (code) envoyerCode(code);
+  });
+
+  // Si plusieurs postes scannent en même temps, on resynchronise les compteurs.
+  setInterval(async () => {
+    try {
+      const d = await (await fetch("/api/restants")).json();
+      majCompteurs(d.restants, d.en_securite);
+    } catch (e) { /* on réessaiera au prochain tour */ }
+  }, 5000);
+
+  // La réinitialisation demande une authentification administrateur.
+  document.getElementById("btn-reset").addEventListener("click", () => {
+    resetError.textContent = "";
+    resetModal.classList.remove("hidden");
+    resetModal.classList.add("flex");
+    resetPassword.focus();
+  });
+  document.getElementById("reset-cancel").addEventListener("click", () => {
+    resetModal.classList.add("hidden");
+    resetModal.classList.remove("flex");
+    resetForm.reset();
+    champ.focus();
+  });
+  resetForm.addEventListener("submit", async (evenement) => {
+    evenement.preventDefault();
+    resetError.textContent = "";
+    try {
+      const reponse = await fetch("/api/securite/reinitialiser", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mot_de_passe: resetPassword.value }),
+      });
+      const d = await reponse.json();
+      if (!reponse.ok) {
+        resetError.textContent = d.message || "Réinitialisation refusée.";
+        return;
+      }
+      majCompteurs(d.restants, d.en_securite);
+      historique.replaceChildren();
+      resetModal.classList.add("hidden");
+      resetModal.classList.remove("flex");
+      resetForm.reset();
+      champ.focus();
+    } catch (e) {
+      resetError.textContent = "Le serveur est injoignable. Réessayez.";
+    }
+  });
+</script>
+{% endblock %}

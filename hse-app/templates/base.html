@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}HSE{% endblock %} · Sécurité usine</title>
+
+  <!-- Tailwind CSS chargé depuis Internet (CDN).
+       Si l'usine n'a pas Internet sur ces postes, il faudra héberger
+       Tailwind localement (voir le README). -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+  </style>
+</head>
+
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- BARRE DE NAVIGATION (masquée à l'impression) -->
+  <nav class="bg-slate-900 text-white border-b-4 border-yellow-400 print:hidden">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+      <span class="font-bold text-lg tracking-tight">HSE · Sécurité usine</span>
+      {% set liens = [
+        ('index', 'Poste de garde'),
+        ('accueil', 'Accueil'),
+        ('scan', 'Point de rassemblement'),
+        ('pointage_page', 'Test pointage'),
+      ] %}
+      {% for endpoint, libelle in liens %}
+        <a href="{{ url_for(endpoint) }}"
+           class="px-3 py-1 rounded text-sm font-medium
+                  {{ 'bg-yellow-400 text-slate-900' if request.endpoint == endpoint else 'text-slate-200 hover:bg-slate-700' }}">
+          {{ libelle }}
+        </a>
+      {% endfor %}
+    </div>
+  </nav>
+
+  <!-- MESSAGES (erreurs / confirmations) -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="max-w-6xl mx-auto px-4 mt-4 print:hidden">
+        {% for categorie, message in messages %}
+          <div class="mb-2 rounded border px-4 py-3 text-sm
+                      {{ 'bg-red-50 border-red-300 text-red-800' if categorie == 'erreur' else 'bg-green-50 border-green-300 text-green-800' }}">
+            {{ message }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main class="max-w-6xl mx-auto px-4 py-6">
+    {% block contenu %}{% endblock %}
+  </main>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>
