@@ -34,3 +34,11 @@ Maintenir un compteur et une liste 100 % exacts, en temps réel, de TOUS les hum
   Ne JAMAIS l'écrire dans le code, ni dans un fichier versionné.
   Si la variable est absente, les actions admin sont refusées.
 - Ne jamais publier `hse.db` (données personnelles).
+
+## Contraintes d'intégration et de sécurité (remontées par le responsable IT)
+- Les pointeuses Bodet/Kelio sont reliées à la base de données d'une AUTRE filiale du groupe. L'accès aux données est soumis à autorisation, et notre RH ne voit que son propre effectif.
+- Un même matricule (ex. 001) peut exister dans les deux filiales : le matricule seul n'est JAMAIS un identifiant unique. Prévoir une clé composée (société + matricule) ou un identifiant de badge unique.
+- Minimisation des données : ne stocker que matricule, nom, prénom et statut de présence. Jamais de données biométriques. Les événements concernant des personnes absentes de notre effectif sont ignorés et non stockés.
+- Le système doit réussir les tests de sécurité de la DSI avant toute mise en production.
+- Les données réelles restent sur le serveur de l'usine, jamais dans Codespaces ni GitHub (données fictives pour développer et démontrer).
+- Durcissement à prévoir : désactiver le mode debug, serveur de production (pas le serveur de développement Flask), HTTPS, authentification et rôles (gardien, hôtesse, administrateur), protection CSRF, limitation des tentatives de mot de passe, journal d'audit (imports, réinitialisations), en-têtes de sécurité, Tailwind hébergé localement (pas de CDN), clé secrète sur /api/pointage, sauvegardes, procédure papier de secours.
