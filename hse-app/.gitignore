@@ -6,3 +6,4 @@ __pycache__/
 hse.db
 hse.db-wal
 hse.db-shm
+.env

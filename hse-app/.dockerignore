@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+hse.db
+hse.db-wal
+hse.db-shm
+.env
+.git
+.gitignore
+README.md
+docker-compose.yml
+Dockerfile

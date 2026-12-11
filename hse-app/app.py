@@ -39,7 +39,7 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "changer-cette-cle-en-production")
 
 # Le fichier de base de données est créé à côté de app.py.
-CHEMIN_BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hse.db")
+CHEMIN_BASE = os.environ.get("HSE_DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "hse.db"))
 
 # Statuts possibles. On les centralise ici : si un nom change, on le modifie
 # à un seul endroit.

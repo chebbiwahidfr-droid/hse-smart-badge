@@ -1,0 +1,27 @@
+# Lancement : docker compose up --build
+# Les secrets sont lus dans le fichier .env (jamais publié sur GitHub).
+services:
+  hse:
+    build: .
+    image: hse-app:local
+    container_name: hse-app
+    ports:
+      - "5000:5000"
+    environment:
+      # Le démarrage est refusé si une de ces variables est absente
+      HSE_ADMIN_PASSWORD: ${HSE_ADMIN_PASSWORD:?Définir HSE_ADMIN_PASSWORD dans le fichier .env}
+      SECRET_KEY: ${SECRET_KEY:?Définir SECRET_KEY dans le fichier .env}
+      HSE_DB_PATH: /data/hse.db
+    volumes:
+      - hse-data:/data        # la base de données survit aux redémarrages
+    read_only: true           # système de fichiers en lecture seule...
+    tmpfs:
+      - /tmp                  # ...sauf un dossier temporaire en mémoire
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL                   # aucune capacité système spéciale
+    restart: unless-stopped
+
+volumes:
+  hse-data:
